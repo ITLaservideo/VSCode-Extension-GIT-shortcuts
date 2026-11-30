@@ -1,0 +1,11 @@
+# Line endings: LF everywhere (in the repo and in every checkout, whatever core.autocrlf says).
+# text=auto: Git detects text files itself; binary files (images, PDF, UTF-16 files) are never touched.
+# (Comments must be on their own line: Git reads anything after a pattern as attributes.)
+* text=auto eol=lf
+
+# Exceptions: Windows tools that need CRLF.
+# cmd.exe misreads labels (GOTO / CALL :label) in LF batch files
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# .reg: CRLF for the ASCII/UTF-8 ones; UTF-16 ones are detected as binary and left as they are
+*.reg text=auto eol=crlf
