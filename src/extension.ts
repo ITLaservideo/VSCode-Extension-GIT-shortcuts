@@ -478,16 +478,18 @@ export function activate(context: vscode.ExtensionContext) {
 
     vscode.commands.registerCommand('gitextensionwrap.runPs1InTerminal', (uri?: vscode.Uri, uris?: vscode.Uri[]) => {
         const targets = (uris && uris.length > 0 ? uris : [uri ?? vscode.window.activeTextEditor?.document.uri])
-            .filter((u): u is vscode.Uri => !!u && /\.(ps1|bat)$/i.test(u.fsPath));
+            .filter((u): u is vscode.Uri => !!u && /\.(ps1|bat|py)$/i.test(u.fsPath));
         if (targets.length === 0) {
-            vscode.window.showErrorMessage('Git Shortcuts: no .ps1 or .bat file selected.');
+            vscode.window.showErrorMessage('Git Shortcuts: no .ps1, .bat or .py file selected.');
             return;
         }
 
         const terminal = getPowerShellTerminal(path.dirname(targets[0].fsPath));
         terminal.show();
         for (const t of targets) {
-            sendText(terminal, `Set-Location -LiteralPath ${psQuote(path.dirname(t.fsPath))}; & ${psQuote(t.fsPath)}`, true);
+            // .py → run with the `python` on PATH; .ps1/.bat → run directly
+            const runner = /\.py$/i.test(t.fsPath) ? 'python ' : '';
+            sendText(terminal, `Set-Location -LiteralPath ${psQuote(path.dirname(t.fsPath))}; & ${runner}${psQuote(t.fsPath)}`, true);
         }
     });
 
