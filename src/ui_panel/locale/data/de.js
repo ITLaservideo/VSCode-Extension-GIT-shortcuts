@@ -20,4 +20,5 @@ export const data = {
     , "permanently go to commit": "dauerhaft zum Commitment übergehen"
     , "guide: remove file from history": "Anleitung: Datei aus Verlauf entfernen"
     , "Remove a file from git history": "Eine Datei aus dem Git-Verlauf entfernen"
+    , "re-open": "erneut öffnen"
 };

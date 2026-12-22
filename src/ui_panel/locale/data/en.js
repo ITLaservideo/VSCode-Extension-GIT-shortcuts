@@ -20,4 +20,5 @@ export const data = {
     , "permanently go to commit": "permanently go to commit"
     , "guide: remove file from history": "guide: remove file from history"
     , "Remove a file from git history": "Remove a file from git history"
+    , "re-open": "re-open"
 };

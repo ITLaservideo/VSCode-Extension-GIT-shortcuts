@@ -30,6 +30,11 @@
       {
         "command": "gitextensionwrap.runPs1InTerminal",
         "title": "Run in terminal"
+      },
+      {
+        "command": "gitextensionwrap.undoLastCommit",
+        "title": "Undo Last Commit (git reset --soft HEAD^)",
+        "icon": "$(discard)"
       }
     ],
     "menus": {
@@ -55,6 +60,11 @@
         {
           "command": "gitextensionwrap.openGitBash",
           "group": "navigation"
+        },
+        {
+          "command": "gitextensionwrap.undoLastCommit",
+          "group": "navigation",
+          "when": "scmProvider == git"
         }
       ]
     }

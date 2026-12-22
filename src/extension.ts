@@ -80,8 +80,8 @@ export function activate(context: vscode.ExtensionContext) {
             const bashExe = config['bash-exe'];
 
             // fs.writeFileSync(path.join(targetPath, `debug.log`), (JSON.stringify(await vscode.commands.getCommands())), 'utf8');
-            const file_path_main_log = path.join(targetPath, `${config['main-branch-name']}`);
-            const file_path_temp_log = path.join(targetPath, `${config['local-branch-name']}`);
+            let file_path_main_log = path.join(targetPath, `${config['main-branch-name']}`);
+            let file_path_temp_log = path.join(targetPath, `${config['local-branch-name']}`);
             let the_vscode_diff: vscode.Tab | null = null;
             if (fs.existsSync(file_path_main_log) && fs.existsSync(file_path_temp_log)) {
                 await vscode.commands.executeCommand('vscode.diff', vscode.Uri.file(file_path_main_log), vscode.Uri.file(file_path_temp_log), 'Main Log ↔ Local Log');
@@ -228,7 +228,7 @@ export function activate(context: vscode.ExtensionContext) {
             context.subscriptions.push({ dispose: closeAll });
             // --------------------------
 
-            the_panel_shortcuts.webview.onDidReceiveMessage(async (message: { command: string; branchName?: string; key?: string; value?: string; text?: string; danger?: boolean }) => {
+            the_panel_shortcuts.webview.onDidReceiveMessage(async (message: { command: string; branchName?: string; mainBranchName?: string; key?: string; value?: string; text?: string; danger?: boolean }) => {
                 try {
                     const b = (message.branchName ?? '').trim();
 
@@ -250,6 +250,29 @@ export function activate(context: vscode.ExtensionContext) {
                         }
                         terminal.show();
                         sendText(terminal, text, true);
+                        return;
+                    }
+
+                    if (message.command === 'reopenLogsDiff') {
+                        const mainName = (message.mainBranchName ?? '').trim();
+                        // `git log > name` writes where the terminal is (it may have cd'ed into a submodule)
+                        const termCwd = terminal.shellIntegration?.cwd?.fsPath
+                            ?.replace(/^[\\/]([a-z])(?=[\\/]|$)/i, '$1:');
+                        const dir = mainName && b
+                            ? [termCwd, targetPath].find((d): d is string =>
+                                !!d && fs.existsSync(path.join(d, mainName)) && fs.existsSync(path.join(d, b)))
+                            : undefined;
+                        if (!dir) {
+                            vscode.window.showInformationMessage(`Git Shortcuts: the log files "${mainName}" and "${b}" do not exist.`);
+                            return;
+                        }
+                        file_path_main_log = path.join(dir, mainName);
+                        file_path_temp_log = path.join(dir, b);
+                        await vscode.commands.executeCommand('vscode.diff',
+                            vscode.Uri.file(file_path_main_log), vscode.Uri.file(file_path_temp_log),
+                            `${mainName} Log ↔ ${b} Log`,
+                            { viewColumn: vscode.ViewColumn.One, preview: false });
+                        the_vscode_diff = vscode.window.tabGroups.activeTabGroup.activeTab ?? null;
                         return;
                     }
 
@@ -490,6 +513,40 @@ export function activate(context: vscode.ExtensionContext) {
             // .py → run with the `python` on PATH; .ps1/.bat → run directly
             const runner = /\.py$/i.test(t.fsPath) ? 'python ' : '';
             sendText(terminal, `Set-Location -LiteralPath ${psQuote(path.dirname(t.fsPath))}; & ${runner}${psQuote(t.fsPath)}`, true);
+        }
+    });
+
+    // scm/title passes the SourceControl (with rootUri) of the repo whose title bar was clicked
+    vscode.commands.registerCommand('gitextensionwrap.undoLastCommit', async (sc?: { rootUri?: vscode.Uri }) => {
+        const start = sc?.rootUri?.fsPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (!start) {
+            vscode.window.showErrorMessage('Git Shortcuts: no repository to act on.');
+            return;
+        }
+        const repo = gitOutput(start, ['rev-parse', '--show-toplevel']);
+        if (!repo) {
+            vscode.window.showErrorMessage(`Git Shortcuts: "${start}" is not inside a git repository.`);
+            return;
+        }
+        if (!gitOutput(repo, ['rev-parse', '--verify', '--quiet', 'HEAD^'])) {
+            vscode.window.showErrorMessage('Git Shortcuts: HEAD has no parent commit — nothing to undo.');
+            return;
+        }
+        const last = gitOutput(repo, ['log', '-1', '--format=%h %s']);
+        const answer = await vscode.window.showWarningMessage(
+            'Undo the last commit? Its changes stay staged.',
+            { modal: true, detail: `Repository: ${repo}\nCommit: ${last}\n\ngit reset --soft HEAD^` },
+            'Undo commit'
+        );
+        if (answer !== 'Undo commit') { return; }
+        try {
+            execFileSync('git', ['reset', '--soft', 'HEAD^'], {
+                cwd: repo, encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            vscode.window.showInformationMessage(`Git Shortcuts: undid "${last}" — changes are staged.`);
+        } catch (err) {
+            const msg = (err as { stderr?: string }).stderr?.trim() || String(err);
+            vscode.window.showErrorMessage(`Git Shortcuts: git reset failed — ${msg}`);
         }
     });
 

@@ -114,6 +114,14 @@ for (const [id, command] of Object.entries(branchCommands)) {
         });
     }
 }
+document.getElementById('logs-diff-btn')?.addEventListener('click', () => {
+    vscode.postMessage({
+        command: 'reopenLogsDiff',
+        mainBranchName: document.getElementById('main-branch-name').value,
+        branchName: document.getElementById('branch-name').value,
+    });
+});
+
 function setupGuideModal(openBtnId, modalId, closeBtnId) {
     const openBtn = document.getElementById(openBtnId);
     const modal = document.getElementById(modalId);
